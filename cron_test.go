@@ -571,6 +571,42 @@ func TestJobWithZeroTimeDoesNotRun(t *testing.T) {
 	})
 }
 
+func TestStopWaitsOnlyForItsRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := New()
+		firstJob := make(chan struct{})
+		id := c.Schedule(Every(time.Second), FuncJob(func() { <-firstJob }))
+		c.Start()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		firstStop := c.Stop()
+		repeatedStop := c.Stop()
+		synctest.Wait()
+		if firstStop.Err() != nil || repeatedStop.Err() != nil {
+			t.Error("stopping the first run completed before its job finished")
+		}
+		c.Remove(id)
+
+		secondJob := make(chan struct{})
+		c.Schedule(Every(time.Second), FuncJob(func() { <-secondJob }))
+		go c.Run()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		secondStop := c.Stop()
+
+		close(firstJob)
+		synctest.Wait()
+		if firstStop.Err() == nil || repeatedStop.Err() == nil {
+			t.Error("stopping the first run still waits for the second job")
+		}
+		if secondStop.Err() != nil {
+			t.Error("stopping the second run completed before its job finished")
+		}
+		close(secondJob)
+		<-secondStop.Done()
+	})
+}
+
 func TestStopAndWait(t *testing.T) {
 	t.Run("nothing running, returns immediately", func(t *testing.T) {
 		cron := newWithSeconds()
