@@ -17,34 +17,154 @@ func TestRange(t *testing.T) {
 		expected uint64
 		err      string
 	}{
-		{"5", 0, 7, 1 << 5, ""},
-		{"0", 0, 7, 1 << 0, ""},
-		{"7", 0, 7, 1 << 7, ""},
+		{
+			expr:     "5",
+			min:      0,
+			max:      7,
+			expected: 1 << 5,
+			err:      "",
+		},
+		{
+			expr:     "0",
+			min:      0,
+			max:      7,
+			expected: 1 << 0,
+			err:      "",
+		},
+		{
+			expr:     "7",
+			min:      0,
+			max:      7,
+			expected: 1 << 7,
+			err:      "",
+		},
 
-		{"5-5", 0, 7, 1 << 5, ""},
-		{"5-6", 0, 7, 1<<5 | 1<<6, ""},
-		{"5-7", 0, 7, 1<<5 | 1<<6 | 1<<7, ""},
+		{
+			expr:     "5-5",
+			min:      0,
+			max:      7,
+			expected: 1 << 5,
+			err:      "",
+		},
+		{
+			expr:     "5-6",
+			min:      0,
+			max:      7,
+			expected: 1<<5 | 1<<6,
+			err:      "",
+		},
+		{
+			expr:     "5-7",
+			min:      0,
+			max:      7,
+			expected: 1<<5 | 1<<6 | 1<<7,
+			err:      "",
+		},
 
-		{"5-6/2", 0, 7, 1 << 5, ""},
-		{"5-7/2", 0, 7, 1<<5 | 1<<7, ""},
-		{"5-7/1", 0, 7, 1<<5 | 1<<6 | 1<<7, ""},
+		{
+			expr:     "5-6/2",
+			min:      0,
+			max:      7,
+			expected: 1 << 5,
+			err:      "",
+		},
+		{
+			expr:     "5-7/2",
+			min:      0,
+			max:      7,
+			expected: 1<<5 | 1<<7,
+			err:      "",
+		},
+		{
+			expr:     "5-7/1",
+			min:      0,
+			max:      7,
+			expected: 1<<5 | 1<<6 | 1<<7,
+			err:      "",
+		},
 
-		{"*", 1, 3, 1<<1 | 1<<2 | 1<<3 | starBit, ""},
-		{"*/2", 1, 3, 1<<1 | 1<<3, ""},
+		{
+			expr:     "*",
+			min:      1,
+			max:      3,
+			expected: 1<<1 | 1<<2 | 1<<3 | starBit,
+			err:      "",
+		},
+		{
+			expr:     "*/2",
+			min:      1,
+			max:      3,
+			expected: 1<<1 | 1<<3,
+			err:      "",
+		},
 
-		{"5--5", 0, 0, zero, "too many hyphens"},
-		{"jan-x", 0, 0, zero, "failed to parse int from"},
-		{"2-x", 1, 5, zero, "failed to parse int from"},
-		{"*/-12", 0, 0, zero, "negative number"},
-		{"*//2", 0, 0, zero, "too many slashes"},
-		{"1", 3, 5, zero, "below minimum"},
-		{"6", 3, 5, zero, "above maximum"},
-		{"5-3", 3, 5, zero, "beyond end of range"},
-		{"*/0", 0, 0, zero, "should be a positive number"},
+		{
+			expr:     "5--5",
+			min:      0,
+			max:      0,
+			expected: zero,
+			err:      "too many hyphens",
+		},
+		{
+			expr:     "jan-x",
+			min:      0,
+			max:      0,
+			expected: zero,
+			err:      "failed to parse int from",
+		},
+		{
+			expr:     "2-x",
+			min:      1,
+			max:      5,
+			expected: zero,
+			err:      "failed to parse int from",
+		},
+		{
+			expr:     "*/-12",
+			min:      0,
+			max:      0,
+			expected: zero,
+			err:      "negative number",
+		},
+		{
+			expr:     "*//2",
+			min:      0,
+			max:      0,
+			expected: zero,
+			err:      "too many slashes",
+		},
+		{
+			expr:     "1",
+			min:      3,
+			max:      5,
+			expected: zero,
+			err:      "below minimum",
+		},
+		{
+			expr:     "6",
+			min:      3,
+			max:      5,
+			expected: zero,
+			err:      "above maximum",
+		},
+		{
+			expr:     "5-3",
+			min:      3,
+			max:      5,
+			expected: zero,
+			err:      "beyond end of range",
+		},
+		{
+			expr:     "*/0",
+			min:      0,
+			max:      0,
+			expected: zero,
+			err:      "should be a positive number",
+		},
 	}
 
 	for _, c := range ranges {
-		actual, err := getRange(c.expr, bounds{c.min, c.max, nil})
+		actual, err := getRange(c.expr, bounds{min: c.min, max: c.max})
 		if len(c.err) != 0 && (err == nil || !strings.Contains(err.Error(), c.err)) {
 			t.Errorf("%s => expected %v, got %v", c.expr, c.err, err)
 		}
@@ -63,14 +183,34 @@ func TestField(t *testing.T) {
 		min, max uint
 		expected uint64
 	}{
-		{"5", 1, 7, 1 << 5},
-		{"5,6", 1, 7, 1<<5 | 1<<6},
-		{"5,6,7", 1, 7, 1<<5 | 1<<6 | 1<<7},
-		{"1,5-7/2,3", 1, 7, 1<<1 | 1<<5 | 1<<7 | 1<<3},
+		{
+			expr:     "5",
+			min:      1,
+			max:      7,
+			expected: 1 << 5,
+		},
+		{
+			expr:     "5,6",
+			min:      1,
+			max:      7,
+			expected: 1<<5 | 1<<6,
+		},
+		{
+			expr:     "5,6,7",
+			min:      1,
+			max:      7,
+			expected: 1<<5 | 1<<6 | 1<<7,
+		},
+		{
+			expr:     "1,5-7/2,3",
+			min:      1,
+			max:      7,
+			expected: 1<<1 | 1<<5 | 1<<7 | 1<<3,
+		},
 	}
 
 	for _, c := range fields {
-		actual, _ := getField(c.expr, bounds{c.min, c.max, nil})
+		actual, _ := getField(c.expr, bounds{min: c.min, max: c.max})
 		if actual != c.expected {
 			t.Errorf("%s => expected %d, got %d", c.expr, c.expected, actual)
 		}
@@ -82,11 +222,26 @@ func TestAll(t *testing.T) {
 		r        bounds
 		expected uint64
 	}{
-		{minutes, 0xfffffffffffffff}, // 0-59: 60 ones
-		{hours, 0xffffff},            // 0-23: 24 ones
-		{dom, 0xfffffffe},            // 1-31: 31 ones, 1 zero
-		{months, 0x1ffe},             // 1-12: 12 ones, 1 zero
-		{dow, 0x7f},                  // 0-6: 7 ones
+		{
+			r:        minutes,
+			expected: 0xfffffffffffffff,
+		}, // 0-59: 60 ones
+		{
+			r:        hours,
+			expected: 0xffffff,
+		}, // 0-23: 24 ones
+		{
+			r:        dom,
+			expected: 0xfffffffe,
+		}, // 1-31: 31 ones, 1 zero
+		{
+			r:        months,
+			expected: 0x1ffe,
+		}, // 1-12: 12 ones, 1 zero
+		{
+			r:        dow,
+			expected: 0x7f,
+		}, // 0-6: 7 ones
 	}
 
 	for _, c := range allBits {
@@ -103,10 +258,30 @@ func TestBits(t *testing.T) {
 		min, max, step uint
 		expected       uint64
 	}{
-		{0, 0, 1, 0x1},
-		{1, 1, 1, 0x2},
-		{1, 5, 2, 0x2a}, // 101010
-		{1, 4, 2, 0xa},  // 1010
+		{
+			min:      0,
+			max:      0,
+			step:     1,
+			expected: 0x1,
+		},
+		{
+			min:      1,
+			max:      1,
+			step:     1,
+			expected: 0x2,
+		},
+		{
+			min:      1,
+			max:      5,
+			step:     2,
+			expected: 0x2a,
+		}, // 101010
+		{
+			min:      1,
+			max:      4,
+			step:     2,
+			expected: 0xa,
+		}, // 1010
 	}
 
 	for _, c := range bits {
@@ -120,11 +295,26 @@ func TestBits(t *testing.T) {
 
 func TestParseScheduleErrors(t *testing.T) {
 	var tests = []struct{ expr, err string }{
-		{"* 5 j * * *", "failed to parse int from"},
-		{"@every Xm", "failed to parse duration"},
-		{"@unrecognized", "unrecognized descriptor"},
-		{"* * * *", "expected 5 to 6 fields"},
-		{"", "empty spec string"},
+		{
+			expr: "* 5 j * * *",
+			err:  "failed to parse int from",
+		},
+		{
+			expr: "@every Xm",
+			err:  "failed to parse duration",
+		},
+		{
+			expr: "@unrecognized",
+			err:  "unrecognized descriptor",
+		},
+		{
+			expr: "* * * *",
+			err:  "expected 5 to 6 fields",
+		},
+		{
+			expr: "",
+			err:  "empty spec string",
+		},
 		{
 			expr: "TZ=UTC",
 			err:  "missing schedule after time zone",
@@ -152,17 +342,61 @@ func TestParseSchedule(t *testing.T) {
 		expr     string
 		expected Schedule
 	}{
-		{secondParser, "0 5 * * * *", every5min(time.Local)},
-		{standardParser, "5 * * * *", every5min(time.Local)},
-		{secondParser, "CRON_TZ=UTC  0 5 * * * *", every5min(time.UTC)},
-		{standardParser, "CRON_TZ=UTC  5 * * * *", every5min(time.UTC)},
-		{secondParser, "CRON_TZ=Asia/Tokyo 0 5 * * * *", every5min(tokyo)},
-		{secondParser, "@every 5m", ConstantDelaySchedule{5 * time.Minute}},
-		{secondParser, "@midnight", midnight(time.Local)},
-		{secondParser, "TZ=UTC  @midnight", midnight(time.UTC)},
-		{secondParser, "TZ=Asia/Tokyo @midnight", midnight(tokyo)},
-		{secondParser, "@yearly", annual(time.Local)},
-		{secondParser, "@annually", annual(time.Local)},
+		{
+			parser:   secondParser,
+			expr:     "0 5 * * * *",
+			expected: every5min(time.Local),
+		},
+		{
+			parser:   standardParser,
+			expr:     "5 * * * *",
+			expected: every5min(time.Local),
+		},
+		{
+			parser:   secondParser,
+			expr:     "CRON_TZ=UTC  0 5 * * * *",
+			expected: every5min(time.UTC),
+		},
+		{
+			parser:   standardParser,
+			expr:     "CRON_TZ=UTC  5 * * * *",
+			expected: every5min(time.UTC),
+		},
+		{
+			parser:   secondParser,
+			expr:     "CRON_TZ=Asia/Tokyo 0 5 * * * *",
+			expected: every5min(tokyo),
+		},
+		{
+			parser:   secondParser,
+			expr:     "@every 5m",
+			expected: ConstantDelaySchedule{Delay: 5 * time.Minute},
+		},
+		{
+			parser:   secondParser,
+			expr:     "@midnight",
+			expected: midnight(time.Local),
+		},
+		{
+			parser:   secondParser,
+			expr:     "TZ=UTC  @midnight",
+			expected: midnight(time.UTC),
+		},
+		{
+			parser:   secondParser,
+			expr:     "TZ=Asia/Tokyo @midnight",
+			expected: midnight(tokyo),
+		},
+		{
+			parser:   secondParser,
+			expr:     "@yearly",
+			expected: annual(time.Local),
+		},
+		{
+			parser:   secondParser,
+			expr:     "@annually",
+			expected: annual(time.Local),
+		},
 		{
 			parser: secondParser,
 			expr:   "* 5 * * * *",
@@ -195,9 +429,18 @@ func TestOptionalSecondSchedule(t *testing.T) {
 		expr     string
 		expected Schedule
 	}{
-		{"0 5 * * * *", every5min(time.Local)},
-		{"5 5 * * * *", every5min5s(time.Local)},
-		{"5 * * * *", every5min(time.Local)},
+		{
+			expr:     "0 5 * * * *",
+			expected: every5min(time.Local),
+		},
+		{
+			expr:     "5 5 * * * *",
+			expected: every5min5s(time.Local),
+		},
+		{
+			expr:     "5 * * * *",
+			expected: every5min(time.Local),
+		},
 	}
 
 	for _, c := range entries {
@@ -219,46 +462,46 @@ func TestNormalizeFields(t *testing.T) {
 		expected []string
 	}{
 		{
-			"AllFields_NoOptional",
-			[]string{"0", "5", "*", "*", "*", "*"},
-			Second | Minute | Hour | Dom | Month | Dow | Descriptor,
-			[]string{"0", "5", "*", "*", "*", "*"},
+			name:     "AllFields_NoOptional",
+			input:    []string{"0", "5", "*", "*", "*", "*"},
+			options:  Second | Minute | Hour | Dom | Month | Dow | Descriptor,
+			expected: []string{"0", "5", "*", "*", "*", "*"},
 		},
 		{
-			"AllFields_SecondOptional_Provided",
-			[]string{"0", "5", "*", "*", "*", "*"},
-			SecondOptional | Minute | Hour | Dom | Month | Dow | Descriptor,
-			[]string{"0", "5", "*", "*", "*", "*"},
+			name:     "AllFields_SecondOptional_Provided",
+			input:    []string{"0", "5", "*", "*", "*", "*"},
+			options:  SecondOptional | Minute | Hour | Dom | Month | Dow | Descriptor,
+			expected: []string{"0", "5", "*", "*", "*", "*"},
 		},
 		{
-			"AllFields_SecondOptional_NotProvided",
-			[]string{"5", "*", "*", "*", "*"},
-			SecondOptional | Minute | Hour | Dom | Month | Dow | Descriptor,
-			[]string{"0", "5", "*", "*", "*", "*"},
+			name:     "AllFields_SecondOptional_NotProvided",
+			input:    []string{"5", "*", "*", "*", "*"},
+			options:  SecondOptional | Minute | Hour | Dom | Month | Dow | Descriptor,
+			expected: []string{"0", "5", "*", "*", "*", "*"},
 		},
 		{
-			"SubsetFields_NoOptional",
-			[]string{"5", "15", "*"},
-			Hour | Dom | Month,
-			[]string{"0", "0", "5", "15", "*", "*"},
+			name:     "SubsetFields_NoOptional",
+			input:    []string{"5", "15", "*"},
+			options:  Hour | Dom | Month,
+			expected: []string{"0", "0", "5", "15", "*", "*"},
 		},
 		{
-			"SubsetFields_DowOptional_Provided",
-			[]string{"5", "15", "*", "4"},
-			Hour | Dom | Month | DowOptional,
-			[]string{"0", "0", "5", "15", "*", "4"},
+			name:     "SubsetFields_DowOptional_Provided",
+			input:    []string{"5", "15", "*", "4"},
+			options:  Hour | Dom | Month | DowOptional,
+			expected: []string{"0", "0", "5", "15", "*", "4"},
 		},
 		{
-			"SubsetFields_DowOptional_NotProvided",
-			[]string{"5", "15", "*"},
-			Hour | Dom | Month | DowOptional,
-			[]string{"0", "0", "5", "15", "*", "*"},
+			name:     "SubsetFields_DowOptional_NotProvided",
+			input:    []string{"5", "15", "*"},
+			options:  Hour | Dom | Month | DowOptional,
+			expected: []string{"0", "0", "5", "15", "*", "*"},
 		},
 		{
-			"SubsetFields_SecondOptional_NotProvided",
-			[]string{"5", "15", "*"},
-			SecondOptional | Hour | Dom | Month,
-			[]string{"0", "0", "5", "15", "*", "*"},
+			name:     "SubsetFields_SecondOptional_NotProvided",
+			input:    []string{"5", "15", "*"},
+			options:  SecondOptional | Hour | Dom | Month,
+			expected: []string{"0", "0", "5", "15", "*", "*"},
 		},
 	}
 
@@ -283,35 +526,35 @@ func TestNormalizeFields_Errors(t *testing.T) {
 		err     string
 	}{
 		{
-			"TwoOptionals",
-			[]string{"0", "5", "*", "*", "*", "*"},
-			SecondOptional | Minute | Hour | Dom | Month | DowOptional,
-			"",
+			name:    "TwoOptionals",
+			input:   []string{"0", "5", "*", "*", "*", "*"},
+			options: SecondOptional | Minute | Hour | Dom | Month | DowOptional,
+			err:     "multiple optionals may not be configured",
 		},
 		{
-			"TooManyFields",
-			[]string{"0", "5", "*", "*"},
-			SecondOptional | Minute | Hour,
-			"",
+			name:    "TooManyFields",
+			input:   []string{"0", "5", "*", "*"},
+			options: SecondOptional | Minute | Hour,
+			err:     "expected 2 to 3 fields, found 4",
 		},
 		{
-			"NoFields",
-			[]string{},
-			SecondOptional | Minute | Hour,
-			"",
+			name:    "NoFields",
+			input:   []string{},
+			options: SecondOptional | Minute | Hour,
+			err:     "expected 2 to 3 fields, found 0",
 		},
 		{
-			"TooFewFields",
-			[]string{"*"},
-			SecondOptional | Minute | Hour,
-			"",
+			name:    "TooFewFields",
+			input:   []string{"*"},
+			options: SecondOptional | Minute | Hour,
+			err:     "expected 2 to 3 fields, found 1",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			actual, err := normalizeFields(test.input, test.options)
 			if err == nil {
-				t.Errorf("expected an error, got none. results: %v", actual)
+				t.Fatalf("expected error containing %q, got fields %v", test.err, actual)
 			}
 			if !strings.Contains(err.Error(), test.err) {
 				t.Errorf("expected error %q, got %q", test.err, err.Error())
@@ -328,11 +571,11 @@ func TestStandardSpecSchedule(t *testing.T) {
 	}{
 		{
 			expr:     "5 * * * *",
-			expected: &SpecSchedule{1 << seconds.min, 1 << 5, all(hours), all(dom), all(months), all(dow), time.Local},
+			expected: every5min(time.Local),
 		},
 		{
 			expr:     "@every 5m",
-			expected: ConstantDelaySchedule{time.Duration(5) * time.Minute},
+			expected: ConstantDelaySchedule{Delay: 5 * time.Minute},
 		},
 		{
 			expr: "5 j * * *",
@@ -367,15 +610,39 @@ func TestNoDescriptorParser(t *testing.T) {
 }
 
 func every5min(loc *time.Location) *SpecSchedule {
-	return &SpecSchedule{1 << 0, 1 << 5, all(hours), all(dom), all(months), all(dow), loc}
+	return &SpecSchedule{
+		Second:   1 << 0,
+		Minute:   1 << 5,
+		Hour:     all(hours),
+		Dom:      all(dom),
+		Month:    all(months),
+		Dow:      all(dow),
+		Location: loc,
+	}
 }
 
 func every5min5s(loc *time.Location) *SpecSchedule {
-	return &SpecSchedule{1 << 5, 1 << 5, all(hours), all(dom), all(months), all(dow), loc}
+	return &SpecSchedule{
+		Second:   1 << 5,
+		Minute:   1 << 5,
+		Hour:     all(hours),
+		Dom:      all(dom),
+		Month:    all(months),
+		Dow:      all(dow),
+		Location: loc,
+	}
 }
 
 func midnight(loc *time.Location) *SpecSchedule {
-	return &SpecSchedule{1, 1, 1, all(dom), all(months), all(dow), loc}
+	return &SpecSchedule{
+		Second:   1,
+		Minute:   1,
+		Hour:     1,
+		Dom:      all(dom),
+		Month:    all(months),
+		Dow:      all(dow),
+		Location: loc,
+	}
 }
 
 func annual(loc *time.Location) *SpecSchedule {
