@@ -3,6 +3,7 @@ package cron
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -385,13 +386,12 @@ func (c *Cron) entrySnapshot() []Entry {
 }
 
 func (c *Cron) removeEntry(id EntryID) {
-	var entries []*Entry
-	for _, e := range c.entries {
-		if e.ID != id {
-			entries = append(entries, e)
-		}
+	c.entries = slices.DeleteFunc(c.entries, func(e *Entry) bool {
+		return e.ID == id
+	})
+	if len(c.entries) == 0 {
+		c.entries = nil
 	}
-	c.entries = entries
 }
 
 // calculateJitteredTime returns now plus a delay sampled from [0, jitterMaximum)
