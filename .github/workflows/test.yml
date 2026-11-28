@@ -74,6 +74,7 @@ jobs:
           GO_VERSION: ${{ matrix.go_version }}
       -
         name: Upload coverage
+        if: ${{ strategy.job-index == 0 }} # Upload from the newest Go line.
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: ./coverage.txt
