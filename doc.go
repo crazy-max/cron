@@ -26,7 +26,7 @@
 //	hour          0-23
 //	day of month  1-31
 //	month         1-12 or JAN-DEC
-//	day of week   0-6 (Sunday is 0) or SUN-SAT
+//	day of week   0-7 (Sunday is 0 or 7) or SUN-SAT
 //
 // Names are case-insensitive. An asterisk (*) matches every value in a field.
 // Use commas for lists (MON,WED,FRI), hyphens for inclusive ranges (9-17),
@@ -35,6 +35,9 @@
 // minutes 5, 20, 35, and 50. A question mark (?) is an alias for * in either
 // day field. For example, "0 9 1 * MON" runs at 09:00 on the first of each
 // month and on every Monday.
+// Weekday steps starting at 0 through 6 have an implicit end of Saturday (6):
+// 1/2 selects Monday, Wednesday, and Friday. Writing 1-7/2 also selects Sunday.
+// A step starting at 7 selects only Sunday.
 //
 // [WithSeconds] adds a required seconds field before the minute. Use
 // [WithParser] and [NewParser] for other layouts, including optional seconds.
