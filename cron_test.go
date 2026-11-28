@@ -537,6 +537,30 @@ func TestScheduleAfterRemoval(t *testing.T) {
 	}
 }
 
+type slowSchedule struct{}
+
+func (slowSchedule) Next(t time.Time) time.Time {
+	time.Sleep(4 * time.Second)
+	return t.Add(5 * time.Second)
+}
+
+func TestJobRunsAtCalculatedDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := New()
+		ran := make(chan time.Time, 1)
+		c.Schedule(slowSchedule{}, FuncJob(func() { ran <- time.Now() }))
+		start := time.Now()
+		c.Start()
+		defer c.Stop()
+
+		for _, want := range []time.Duration{5 * time.Second, 10 * time.Second} {
+			if elapsed := (<-ran).Sub(start); elapsed != want {
+				t.Errorf("job ran after %v, want %v", elapsed, want)
+			}
+		}
+	})
+}
+
 type ZeroSchedule struct{}
 
 func (*ZeroSchedule) Next(time.Time) time.Time {
