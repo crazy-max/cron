@@ -7,21 +7,16 @@ ARG GOLANGCI_LINT_VERSION=v2.15.0
 # renovate: datasource=go depName=github.com/crazy-max/gopls-analyzers
 ARG GOPLS_ANALYZERS_VERSION=v0.3.0
 
+FROM golangci/golangci-lint:${GOLANGCI_LINT_VERSION}-alpine AS golangci-lint
+
 FROM golang:${GO_VERSION}-alpine AS base
 RUN apk add --no-cache gcc git linux-headers musl-dev
 WORKDIR /src
 
-FROM base AS golangci-build
-ARG GOLANGCI_LINT_VERSION
-ADD https://github.com/golangci/golangci-lint.git#${GOLANGCI_LINT_VERSION} .
-RUN --mount=type=cache,target=/go/pkg/mod \
-  --mount=type=cache,target=/root/.cache \
-  go build -o /out/golangci-lint ./cmd/golangci-lint
-
 FROM base AS lint
 RUN --mount=type=bind,target=. \
   --mount=type=cache,target=/root/.cache,id=lint-cache \
-  --mount=from=golangci-build,source=/out/golangci-lint,target=/usr/bin/golangci-lint \
+  --mount=from=golangci-lint,source=/usr/bin/golangci-lint,target=/usr/bin/golangci-lint \
   golangci-lint run ./...
 
 FROM base AS gopls-analyzers
