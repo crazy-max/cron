@@ -1,7 +1,9 @@
 package cron
 
 import (
+	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -296,8 +298,24 @@ func TestBits(t *testing.T) {
 func TestParseScheduleErrors(t *testing.T) {
 	var tests = []struct{ expr, err string }{
 		{
+			expr: "60 * * * * *",
+			err:  "second field: end of range (60) above maximum (59)",
+		},
+		{
+			expr: "* 60 24 * * *",
+			err:  "minute field: end of range (60) above maximum (59)",
+		},
+		{
+			expr: "* * * * 13 *",
+			err:  "month field: end of range (13) above maximum (12)",
+		},
+		{
+			expr: "* * * * * 8",
+			err:  "day-of-week field: end of range (8) above maximum (6)",
+		},
+		{
 			expr: "0 0 0 , * *",
-			err:  "empty list item",
+			err:  "day-of-month field: empty list item",
 		},
 		{
 			expr: "0 0 0 ,5 * *",
@@ -321,7 +339,7 @@ func TestParseScheduleErrors(t *testing.T) {
 		},
 		{
 			expr: "* 5 j * * *",
-			err:  "failed to parse int from",
+			err:  "hour field: failed to parse int from",
 		},
 		{
 			expr: "@every Xm",
@@ -356,6 +374,13 @@ func TestParseScheduleErrors(t *testing.T) {
 		if actual != nil {
 			t.Errorf("expected nil schedule on error, got %v", actual)
 		}
+	}
+}
+
+func TestParseStandardFieldError(t *testing.T) {
+	_, err := ParseStandard("0 bad * * *")
+	if !errors.Is(err, strconv.ErrSyntax) || !strings.HasPrefix(err.Error(), "hour field:") {
+		t.Fatalf("expected an hour field error wrapping strconv.ErrSyntax, got %v", err)
 	}
 }
 

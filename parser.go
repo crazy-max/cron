@@ -122,22 +122,24 @@ func (p Parser) Parse(spec string) (Schedule, error) {
 		return nil, err
 	}
 
-	field := func(field string, r bounds) uint64 {
+	field := func(name, value string, r bounds) uint64 {
 		if err != nil {
 			return 0
 		}
-		var bits uint64
-		bits, err = getField(field, r)
+		bits, fieldErr := getField(value, r)
+		if fieldErr != nil {
+			err = fmt.Errorf("%s field: %w", name, fieldErr)
+		}
 		return bits
 	}
 
 	var (
-		second     = field(fields[0], seconds)
-		minute     = field(fields[1], minutes)
-		hour       = field(fields[2], hours)
-		dayofmonth = field(fields[3], dom)
-		month      = field(fields[4], months)
-		dayofweek  = field(fields[5], dow)
+		second     = field("second", fields[0], seconds)
+		minute     = field("minute", fields[1], minutes)
+		hour       = field("hour", fields[2], hours)
+		dayofmonth = field("day-of-month", fields[3], dom)
+		month      = field("month", fields[4], months)
+		dayofweek  = field("day-of-week", fields[5], dow)
 	)
 	if err != nil {
 		return nil, err
@@ -340,7 +342,7 @@ func parseIntOrName(expr string, names map[string]uint) (uint, error) {
 func mustParseInt(expr string) (uint, error) {
 	num, err := strconv.Atoi(expr)
 	if err != nil {
-		return 0, fmt.Errorf("failed to parse int from %s: %s", expr, err)
+		return 0, fmt.Errorf("failed to parse int from %s: %w", expr, err)
 	}
 	if num < 0 {
 		return 0, fmt.Errorf("negative number (%d) not allowed: %s", num, expr)
