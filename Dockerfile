@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
 
+# renovate: datasource=docker depName=golang versioning=docker
 ARG GO_VERSION=1.21
 
 FROM golang:${GO_VERSION}-alpine AS base
