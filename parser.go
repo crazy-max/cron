@@ -301,8 +301,9 @@ func getRange(expr string, r bounds) (uint64, error) {
 			return 0, err
 		}
 
-		// Special handling: "N/step" means "N-max/step".
-		if singleDigit {
+		// N/step extends through the field maximum. An explicit Sunday 7
+		// already lies past Saturday, so it stands alone.
+		if singleDigit && (!r.sundayAlias || start != 7) {
 			end = r.max
 		}
 		if step > 1 {
@@ -315,8 +316,12 @@ func getRange(expr string, r bounds) (uint64, error) {
 	if start < r.min {
 		return 0, fmt.Errorf("beginning of range (%d) below minimum (%d): %s", start, r.min, expr)
 	}
-	if end > r.max {
-		return 0, fmt.Errorf("end of range (%d) above maximum (%d): %s", end, r.max, expr)
+	explicitMax := r.max
+	if r.sundayAlias {
+		explicitMax = 7
+	}
+	if end > explicitMax {
+		return 0, fmt.Errorf("end of range (%d) above maximum (%d): %s", end, explicitMax, expr)
 	}
 	if start > end {
 		return 0, fmt.Errorf("beginning of range (%d) beyond end of range (%d): %s", start, end, expr)
@@ -325,7 +330,11 @@ func getRange(expr string, r bounds) (uint64, error) {
 		return 0, fmt.Errorf("step of range should be a positive number: %s", expr)
 	}
 
-	return getBits(start, end, step) | extra, nil
+	bits := getBits(start, end, step)
+	if r.sundayAlias && bits&(1<<7) != 0 {
+		bits = bits&^(1<<7) | 1
+	}
+	return bits | extra, nil
 }
 
 // parseIntOrName returns the (possibly-named) integer contained in expr.

@@ -311,7 +311,15 @@ func TestParseScheduleErrors(t *testing.T) {
 		},
 		{
 			expr: "* * * * * 8",
-			err:  "day-of-week field: end of range (8) above maximum (6)",
+			err:  "day-of-week field: end of range (8) above maximum (7)",
+		},
+		{
+			expr: "* * * * * 5-8",
+			err:  "day-of-week field: end of range (8) above maximum (7)",
+		},
+		{
+			expr: "* * * * * 7-1",
+			err:  "day-of-week field: beginning of range (7) beyond end of range (1)",
 		},
 		{
 			expr: "0 0 0 , * *",
@@ -374,6 +382,61 @@ func TestParseScheduleErrors(t *testing.T) {
 		if actual != nil {
 			t.Errorf("expected nil schedule on error, got %v", actual)
 		}
+	}
+}
+
+func TestWeekdaySundayAlias(t *testing.T) {
+	for _, tc := range []struct{ field, equivalent string }{
+		{
+			field:      "7",
+			equivalent: "SUN",
+		},
+		{
+			field:      "0,7",
+			equivalent: "SUN",
+		},
+		{
+			field:      "0-7",
+			equivalent: "0-6",
+		},
+		{
+			field:      "FRI-7",
+			equivalent: "FRI,SAT,SUN",
+		},
+		{
+			field:      "1-7/2",
+			equivalent: "MON,WED,FRI,SUN",
+		},
+		{
+			field:      "6-7/2",
+			equivalent: "SAT",
+		},
+		{
+			field:      "1/2",
+			equivalent: "MON,WED,FRI",
+		},
+		{
+			field:      "*/7",
+			equivalent: "SUN",
+		},
+		{
+			field:      "7/2",
+			equivalent: "SUN",
+		},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			got, err := ParseStandard("0 0 * * " + tc.field)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := ParseStandard("0 0 * * " + tc.equivalent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("weekday %q = %+v, want %+v (%s)", tc.field, got, want, tc.equivalent)
+			}
+		})
 	}
 }
 
