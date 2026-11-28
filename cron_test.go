@@ -364,8 +364,7 @@ func TestNonLocalTimezone(t *testing.T) {
 
 	loc, err := time.LoadLocation("Atlantic/Cape_Verde")
 	if err != nil {
-		fmt.Printf("Failed to load time zone Atlantic/Cape_Verde: %+v", err)
-		t.Fail()
+		t.Fatal(err)
 	}
 
 	now := time.Now().In(loc)
