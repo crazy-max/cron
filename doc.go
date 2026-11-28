@@ -10,7 +10,7 @@ them in their own goroutines.
 	c.AddFunc("30 * * * *", func() { fmt.Println("Every hour on the half hour") })
 	c.AddFunc("30 3-6,20-23 * * *", func() { fmt.Println(".. in the range 3-6am, 8-11pm") })
 	c.AddFunc("CRON_TZ=Asia/Tokyo 30 04 * * *", func() { fmt.Println("Runs at 04:30 Tokyo time every day") })
-	c.AddFunc("@hourly",      func() { fmt.Println("Every hour, starting an hour from now") })
+	c.AddFunc("@hourly",      func() { fmt.Println("At the start of every hour") })
 	c.AddFunc("@every 1h30m", func() { fmt.Println("Every hour thirty, starting an hour thirty from now") })
 	c.Start()
 	..
@@ -136,21 +136,19 @@ of the cron spec, of the form "CRON_TZ=Asia/Tokyo".
 
 For example:
 
-	# Runs at 6am in time.Local
-	cron.New().AddFunc("0 6 * * ?", ...)
+	// Runs at 6am in time.Local.
+	cron.New().AddJob("0 6 * * ?", job)
 
-	# Runs at 6am in America/New_York
-	nyc, _ := time.LoadLocation("America/New_York")
+	// Runs at 6am in America/New_York.
+	nyc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		return err
+	}
 	c := cron.New(cron.WithLocation(nyc))
-	c.AddFunc("0 6 * * ?", ...)
+	c.AddJob("0 6 * * ?", job)
 
-	# Runs at 6am in Asia/Tokyo
-	cron.New().AddFunc("CRON_TZ=Asia/Tokyo 0 6 * * ?", ...)
-
-	# Runs at 6am in Asia/Tokyo
-	c := cron.New(cron.WithLocation(nyc))
-	c.SetLocation("America/New_York")
-	c.AddFunc("CRON_TZ=Asia/Tokyo 0 6 * * ?", ...)
+	// Runs at 6am in Asia/Tokyo on the same New York scheduler.
+	c.AddJob("CRON_TZ=Asia/Tokyo 0 6 * * ?", job)
 
 The prefix "TZ=(TIME ZONE)" is also supported for legacy compatibility.
 
@@ -163,15 +161,16 @@ A Cron runner may be configured with a chain of job wrappers to add
 cross-cutting functionality to all submitted jobs. For example, they may be used
 to achieve the following effects:
 
-  - Recover any panics from jobs (activated by default)
+  - Recover and log job panics
   - Delay a job's execution if the previous run hasn't completed yet
   - Skip a job's execution if the previous run hasn't completed yet
   - Log each job's invocations
 
-Install wrappers for all jobs added to a cron using the `cron.WithChain` option:
+Panic recovery is opt-in. To recover and log panics for all jobs, install
+[Recover] with [WithChain]:
 
 	cron.New(cron.WithChain(
-		cron.SkipIfStillRunning(logger),
+		cron.Recover(cron.DefaultLogger),
 	))
 
 Install wrappers for individual jobs by explicitly wrapping them:
