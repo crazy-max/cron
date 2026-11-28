@@ -289,7 +289,7 @@ func (c *Cron) run() {
 			// and stop requests.
 			timer = time.NewTimer(100000 * time.Hour)
 		} else {
-			timer = time.NewTimer(c.entries[0].Next.Sub(now))
+			timer = time.NewTimer(time.Until(c.entries[0].Next))
 		}
 
 		for {
@@ -327,7 +327,6 @@ func (c *Cron) run() {
 
 			case id := <-c.remove:
 				timer.Stop()
-				now = c.now()
 				c.removeEntry(id)
 				c.logger.Info("removed", "entry", id)
 			}
