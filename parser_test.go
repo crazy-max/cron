@@ -529,32 +529,32 @@ func TestNormalizeFields_Errors(t *testing.T) {
 			name:    "TwoOptionals",
 			input:   []string{"0", "5", "*", "*", "*", "*"},
 			options: SecondOptional | Minute | Hour | Dom | Month | DowOptional,
-			err:     "",
+			err:     "multiple optionals may not be configured",
 		},
 		{
 			name:    "TooManyFields",
 			input:   []string{"0", "5", "*", "*"},
 			options: SecondOptional | Minute | Hour,
-			err:     "",
+			err:     "expected 2 to 3 fields, found 4",
 		},
 		{
 			name:    "NoFields",
 			input:   []string{},
 			options: SecondOptional | Minute | Hour,
-			err:     "",
+			err:     "expected 2 to 3 fields, found 0",
 		},
 		{
 			name:    "TooFewFields",
 			input:   []string{"*"},
 			options: SecondOptional | Minute | Hour,
-			err:     "",
+			err:     "expected 2 to 3 fields, found 1",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			actual, err := normalizeFields(test.input, test.options)
 			if err == nil {
-				t.Errorf("expected an error, got none. results: %v", actual)
+				t.Fatalf("expected error containing %q, got fields %v", test.err, actual)
 			}
 			if !strings.Contains(err.Error(), test.err) {
 				t.Errorf("expected error %q, got %q", test.err, err.Error())
