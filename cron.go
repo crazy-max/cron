@@ -72,9 +72,8 @@ type Entry struct {
 	// e.g. via Entries() can do so.
 	Job Job
 
-	// Add some jitter to the Entry's scheduled time. The actual jitter used
-	// will be randomly chosen within the range [0, Jitter]. The jitter will
-	// always be converted to a positive duration.
+	// Jitter is the exclusive upper bound on the random delay added to each
+	// scheduled time. Zero disables jitter.
 	Jitter time.Duration
 }
 
@@ -150,7 +149,7 @@ func (c *Cron) AddFunc(spec string, cmd func()) (EntryID, error) {
 }
 
 // AddFuncWithJitter adds a func to the Cron to be run on the given schedule
-// with a specified amount of jitter for each invocation.
+// with jitter as described in ScheduleWithJitter.
 // The spec is parsed using the time zone of this Cron instance as the default.
 // An opaque ID is returned that can be used to later remove it.
 func (c *Cron) AddFuncWithJitter(spec string, cmd func(), jitter time.Duration) (EntryID, error) {
@@ -165,7 +164,7 @@ func (c *Cron) AddJob(spec string, cmd Job) (EntryID, error) {
 }
 
 // AddJobWithJitter adds a Job to the Cron to be run on the given schedule with
-// a specified amount of jitter for each invocation.
+// jitter as described in ScheduleWithJitter.
 // The spec is parsed using the time zone of this Cron instance as the default.
 // An opaque ID is returned that can be used to later remove it.
 func (c *Cron) AddJobWithJitter(spec string, cmd Job, jitter time.Duration) (EntryID, error) {
@@ -183,7 +182,9 @@ func (c *Cron) Schedule(schedule Schedule, cmd Job) EntryID {
 }
 
 // ScheduleWithJitter adds a Job to the Cron to be run on the given schedule
-// with a specified amount of jitter for each invocation.
+// with a random delay for each invocation. Zero disables jitter. Otherwise,
+// the delay is sampled from [0, bound), where bound is the absolute value of
+// jitter, capped at the largest representable time.Duration.
 // The job is wrapped with the configured Chain.
 func (c *Cron) ScheduleWithJitter(schedule Schedule, cmd Job, jitter time.Duration) EntryID {
 	if jitter == math.MinInt64 {
@@ -392,10 +393,8 @@ func (c *Cron) removeEntry(id EntryID) {
 	c.entries = entries
 }
 
-// Add a random amount of jitter to the input time using the maximum jitter
-// amount. The calculated jitter is on the closed interval [0, jitterMaximum]
-// where the only exception to this rule is if the jitter duration is the
-// maximum value for an int64 which is on the closed interval [0, Int64Max].
+// calculateJitteredTime returns now plus a delay sampled from [0, jitterMaximum)
+// when jitterMaximum is positive. Otherwise it returns now.
 func calculateJitteredTime(now time.Time, jitterMaximum time.Duration) time.Time {
 	result := now
 	if jitterMaximum > 0 {
