@@ -16,15 +16,50 @@ on:
   pull_request:
 
 jobs:
+  prepare:
+    runs-on: ubuntu-26.04
+    outputs:
+      validate-includes: ${{ steps.validate.outputs.matrix }}
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      -
+        name: Validate matrix
+        id: validate
+        uses: docker/bake-action/subaction/matrix@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          target: validate
+
+  validate:
+    runs-on: ubuntu-26.04
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.validate-includes) }}
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      -
+        name: Validate
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          targets: ${{ matrix.target }}
+
   test:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read # same as global permissions
+      id-token: write # for Codecov authentication
     strategy:
       fail-fast: false
       matrix:
         go_version:
           - "1.27" # renovate: go-matrix=0
           - "1.26" # renovate: go-matrix=1
-          - "1.25" # renovate: go-matrix=2
     steps:
       -
         name: Checkout

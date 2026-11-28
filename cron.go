@@ -2,8 +2,7 @@ package cron
 
 import (
 	"context"
-	"math"
-	"math/rand"
+	"math/rand/v2"
 	"sort"
 	"sync"
 	"time"
@@ -187,13 +186,6 @@ func (c *Cron) Schedule(schedule Schedule, cmd Job) EntryID {
 // jitter, capped at the largest representable time.Duration.
 // The job is wrapped with the configured Chain.
 func (c *Cron) ScheduleWithJitter(schedule Schedule, cmd Job, jitter time.Duration) EntryID {
-	if jitter == math.MinInt64 {
-		// Its absolute value is one nanosecond beyond the largest duration.
-		jitter = math.MaxInt64
-	} else if jitter < 0 {
-		jitter = -jitter
-	}
-
 	c.runningMu.Lock()
 	defer c.runningMu.Unlock()
 	c.nextID++
@@ -202,7 +194,7 @@ func (c *Cron) ScheduleWithJitter(schedule Schedule, cmd Job, jitter time.Durati
 		Schedule:   schedule,
 		WrappedJob: c.chain.Then(cmd),
 		Job:        cmd,
-		Jitter:     jitter,
+		Jitter:     jitter.Abs(),
 	}
 	if !c.running {
 		c.entries = append(c.entries, entry)
@@ -345,11 +337,7 @@ func (c *Cron) run() {
 
 // startJob runs the given job in a new goroutine.
 func (c *Cron) startJob(j Job) {
-	c.jobWaiter.Add(1)
-	go func() {
-		defer c.jobWaiter.Done()
-		j.Run()
-	}()
+	c.jobWaiter.Go(j.Run)
 }
 
 // now returns current time in c location
@@ -399,11 +387,7 @@ func calculateJitteredTime(now time.Time, jitterMaximum time.Duration) time.Time
 	result := now
 	if jitterMaximum > 0 {
 		val := jitterMaximum.Nanoseconds()
-		if val < math.MinInt64 {
-			val = jitterMaximum.Nanoseconds() + 1
-		}
-		rand.Seed(time.Now().UnixNano())
-		result = result.Add(time.Duration(rand.Int63n(val)))
+		result = result.Add(time.Duration(rand.Int64N(val))) //nolint:gosec // Scheduling jitter does not require cryptographic randomness.
 	}
 	return result
 }

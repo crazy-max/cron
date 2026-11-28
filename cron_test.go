@@ -15,7 +15,7 @@ import (
 // Many tests schedule a job for every second, and then wait at most a second
 // for it to run.  This amount is just slightly larger than 1 second to
 // compensate for a few milliseconds of runtime.
-const OneSecond = 1*time.Second + 50*time.Millisecond
+const jobTimeout = 1*time.Second + 50*time.Millisecond
 
 func TestScheduleWithMinimumJitter(t *testing.T) {
 	c := New()
@@ -57,12 +57,9 @@ func TestFuncPanicRecovery(t *testing.T) {
 		panic("YOLO")
 	})
 
-	select {
-	case <-time.After(OneSecond):
-		if !strings.Contains(buf.String(), "YOLO") {
-			t.Error("expected a panic to be logged, got none")
-		}
-		return
+	time.Sleep(jobTimeout)
+	if !strings.Contains(buf.String(), "YOLO") {
+		t.Error("expected a panic to be logged, got none")
 	}
 }
 
@@ -82,12 +79,9 @@ func TestJobPanicRecovery(t *testing.T) {
 	defer cron.Stop()
 	cron.AddJob("* * * * * ?", job)
 
-	select {
-	case <-time.After(OneSecond):
-		if !strings.Contains(buf.String(), "YOLO") {
-			t.Error("expected a panic to be logged, got none")
-		}
-		return
+	time.Sleep(jobTimeout)
+	if !strings.Contains(buf.String(), "YOLO") {
+		t.Error("expected a panic to be logged, got none")
 	}
 }
 
@@ -97,7 +91,7 @@ func TestNoEntries(t *testing.T) {
 	cron.Start()
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Fatal("expected cron will be stopped immediately")
 	case <-stop(cron):
 	}
@@ -114,7 +108,7 @@ func TestStopCausesJobsToNotRun(t *testing.T) {
 	cron.AddFunc("* * * * * ?", func() { wg.Done() })
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		// No job ran!
 	case <-wait(wg):
 		t.Fatal("expected stopped cron does not run any job")
@@ -133,7 +127,7 @@ func TestAddBeforeRunning(t *testing.T) {
 
 	// Give cron 2 seconds to run our job (which is always activated).
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Fatal("expected job runs")
 	case <-wait(wg):
 	}
@@ -150,7 +144,7 @@ func TestAddWhileRunning(t *testing.T) {
 	cron.AddFunc("* * * * * ?", func() { wg.Done() })
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Fatal("expected job runs")
 	case <-wait(wg):
 	}
@@ -165,7 +159,7 @@ func TestAddWhileRunningWithDelay(t *testing.T) {
 	var calls int64
 	cron.AddFunc("* * * * * *", func() { atomic.AddInt64(&calls, 1) })
 
-	<-time.After(OneSecond)
+	<-time.After(jobTimeout)
 	if atomic.LoadInt64(&calls) != 1 {
 		t.Errorf("called %d times, expected 1\n", calls)
 	}
@@ -183,7 +177,7 @@ func TestRemoveBeforeRunning(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		// Success, shouldn't run
 	case <-wait(wg):
 		t.FailNow()
@@ -202,7 +196,7 @@ func TestRemoveWhileRunning(t *testing.T) {
 	cron.Remove(id)
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 	case <-wait(wg):
 		t.FailNow()
 	}
@@ -219,14 +213,12 @@ func TestSnapshotEntries(t *testing.T) {
 	defer cron.Stop()
 
 	// Cron should fire in 2 seconds. After 1 second, call Entries.
-	select {
-	case <-time.After(OneSecond):
-		cron.Entries()
-	}
+	time.Sleep(jobTimeout)
+	cron.Entries()
 
 	// Even though Entries was called, the cron should fire at the 2 second mark.
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Error("expected job runs at 2 second mark")
 	case <-wait(wg):
 	}
@@ -254,7 +246,7 @@ func TestMultipleEntries(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Error("expected job run in proper order")
 	case <-wait(wg):
 	}
@@ -274,7 +266,7 @@ func TestRunningJobTwice(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(2 * OneSecond):
+	case <-time.After(2 * jobTimeout):
 		t.Error("expected job fires 2 times")
 	case <-wait(wg):
 	}
@@ -296,7 +288,7 @@ func TestRunningMultipleSchedules(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(2 * OneSecond):
+	case <-time.After(2 * jobTimeout):
 		t.Error("expected job fires 2 times")
 	case <-wait(wg):
 	}
@@ -324,7 +316,7 @@ func TestLocalTimezone(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond * 2):
+	case <-time.After(jobTimeout * 2):
 		t.Error("expected job fires 2 times")
 	case <-wait(wg):
 	}
@@ -358,7 +350,7 @@ func TestNonLocalTimezone(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond * 2):
+	case <-time.After(jobTimeout * 2):
 		t.Error("expected job fires 2 times")
 	case <-wait(wg):
 	}
@@ -406,7 +398,7 @@ func TestBlockingRun(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.Error("expected job fires")
 	case <-unblockChan:
 		t.Error("expected that Run() blocks")
@@ -466,7 +458,7 @@ func TestJob(t *testing.T) {
 	defer cron.Stop()
 
 	select {
-	case <-time.After(OneSecond):
+	case <-time.After(jobTimeout):
 		t.FailNow()
 	case <-wait(wg):
 	}
@@ -538,7 +530,7 @@ func TestScheduleAfterRemoval(t *testing.T) {
 	wg1.Wait()
 
 	select {
-	case <-time.After(2 * OneSecond):
+	case <-time.After(2 * jobTimeout):
 		t.Error("expected job fires 2 times")
 	case <-wait(&wg2):
 	}
@@ -558,7 +550,7 @@ func TestJobWithZeroTimeDoesNotRun(t *testing.T) {
 	cron.Schedule(new(ZeroSchedule), FuncJob(func() { t.Error("expected zero task will not run") }))
 	cron.Start()
 	defer cron.Stop()
-	<-time.After(OneSecond)
+	<-time.After(jobTimeout)
 	if atomic.LoadInt64(&calls) != 1 {
 		t.Errorf("called %d times, expected 1\n", calls)
 	}
@@ -676,7 +668,6 @@ func TestStopAndWait(t *testing.T) {
 		case <-time.After(time.Millisecond):
 			t.Error("context not done even when cron Stop is completed")
 		}
-
 	})
 }
 

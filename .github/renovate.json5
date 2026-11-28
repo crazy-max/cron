@@ -24,7 +24,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": [".github/workflows/test.yml"],
-      "matchStrings": ["- \"(?<currentValue>[0-9]+\\.[0-9]+)\" # renovate: go-matrix=(?<packageName>[012])"],
+      "matchStrings": ["- \"(?<currentValue>[0-9]+\\.[0-9]+)\" # renovate: go-matrix=(?<packageName>[01])"],
       "depNameTemplate": "go/matrix-{{packageName}}",
       "datasourceTemplate": "custom.go-matrix",
       "versioningTemplate": "docker"
@@ -45,7 +45,7 @@
         "( \
           $lines := $distinct($[stable = true].$match(version, /^go([0-9]+\\.[0-9]+)/).groups[0]); \
           $sorted := $lines^(>$number($split($, '.')[0]), >$number($split($, '.')[1])); \
-          $assert($count($sorted) >= 3, 'Need three stable Go release lines'); \
+          $assert($count($sorted) >= 2, 'Need two stable Go release lines'); \
           {'releases': [{'version': $sorted[{{packageName}}]}], 'sourceUrl': 'https://go.dev/dl/'} \
         )"
       ]

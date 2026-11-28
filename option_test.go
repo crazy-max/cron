@@ -32,7 +32,7 @@ func TestWithVerboseLogger(t *testing.T) {
 
 	c.AddFunc("@every 1s", func() {})
 	c.Start()
-	time.Sleep(OneSecond)
+	time.Sleep(jobTimeout)
 	c.Stop()
 	out := buf.String()
 	if !strings.Contains(out, "schedule,") ||
