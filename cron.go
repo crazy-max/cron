@@ -186,7 +186,10 @@ func (c *Cron) Schedule(schedule Schedule, cmd Job) EntryID {
 // with a specified amount of jitter for each invocation.
 // The job is wrapped with the configured Chain.
 func (c *Cron) ScheduleWithJitter(schedule Schedule, cmd Job, jitter time.Duration) EntryID {
-	if jitter < 0 {
+	if jitter == math.MinInt64 {
+		// Its absolute value is one nanosecond beyond the largest duration.
+		jitter = math.MaxInt64
+	} else if jitter < 0 {
 		jitter = -jitter
 	}
 
