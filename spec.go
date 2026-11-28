@@ -62,8 +62,8 @@ func (s *SpecSchedule) Next(t time.Time) time.Time {
 		t = t.In(s.Location)
 	}
 	t = t.Add(time.Second - time.Duration(t.Nanosecond()))
-	// Bound the search for unsatisfiable schedules.
-	yearLimit := t.Year() + 5
+	// Leap days can be eight years apart across a non-leap century year.
+	yearLimit := t.Year() + 8
 
 	for t.Year() <= yearLimit {
 		year, month, day := t.Date()

@@ -301,6 +301,11 @@ func TestNext(t *testing.T) {
 			spec:     "0 0 0 29 Feb ?",
 			expected: "Mon Feb 29 00:00 2016",
 		},
+		{
+			time:     "2096-02-29T00:00:00+0000",
+			spec:     "TZ=UTC 0 0 0 29 Feb ?",
+			expected: "2104-02-29T00:00:00+0000",
+		},
 
 		// Daylight savings time 2am EST (-5) -> 3am EDT (-4)
 		{
