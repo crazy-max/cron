@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,14 @@ import (
 // for it to run.  This amount is just slightly larger than 1 second to
 // compensate for a few milliseconds of runtime.
 const OneSecond = 1*time.Second + 50*time.Millisecond
+
+func TestScheduleWithMinimumJitter(t *testing.T) {
+	c := New()
+	id := c.ScheduleWithJitter(Every(time.Second), FuncJob(func() {}), math.MinInt64)
+	if got := c.Entry(id).Jitter; got != math.MaxInt64 {
+		t.Errorf("entry jitter = %v, want %v", got, time.Duration(math.MaxInt64))
+	}
+}
 
 type syncWriter struct {
 	wr bytes.Buffer
