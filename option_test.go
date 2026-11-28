@@ -23,6 +23,8 @@ func TestWithParser(t *testing.T) {
 }
 
 func TestWithVerboseLogger(t *testing.T) {
+	t.Parallel()
+
 	var buf syncWriter
 	var logger = log.New(&buf, "", log.LstdFlags)
 	c := New(WithLogger(VerbosePrintfLogger(logger)))

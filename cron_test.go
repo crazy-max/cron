@@ -79,6 +79,8 @@ func newBufLogger(sw *syncWriter) Logger {
 }
 
 func TestFuncPanicRecovery(t *testing.T) {
+	t.Parallel()
+
 	var buf syncWriter
 	cron := New(WithParser(secondParser),
 		WithChain(Recover(newBufLogger(&buf))))
@@ -101,6 +103,8 @@ func (d DummyJob) Run() {
 }
 
 func TestJobPanicRecovery(t *testing.T) {
+	t.Parallel()
+
 	var job DummyJob
 
 	var buf syncWriter
@@ -130,24 +134,26 @@ func TestNoEntries(t *testing.T) {
 
 // Start, stop, then add an entry. Verify entry doesn't run.
 func TestStopCausesJobsToNotRun(t *testing.T) {
-	wg := &sync.WaitGroup{}
-	wg.Add(1)
+	synctest.Test(t, func(t *testing.T) {
+		var ran atomic.Bool
 
-	cron := newWithSeconds()
-	cron.Start()
-	cron.Stop()
-	cron.AddFunc("* * * * * ?", func() { wg.Done() })
+		cron := newWithSeconds()
+		cron.Start()
+		cron.Stop()
+		cron.AddFunc("* * * * * ?", func() { ran.Store(true) })
 
-	select {
-	case <-time.After(jobTimeout):
-		// No job ran!
-	case <-wait(wg):
-		t.Fatal("expected stopped cron does not run any job")
-	}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if ran.Load() {
+			t.Error("unexpected job invocation")
+		}
+	})
 }
 
 // Add a job, start cron, expect it runs.
 func TestAddBeforeRunning(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(1)
 
@@ -166,6 +172,8 @@ func TestAddBeforeRunning(t *testing.T) {
 
 // Start cron, add a job, expect it runs.
 func TestAddWhileRunning(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(1)
 
@@ -183,58 +191,64 @@ func TestAddWhileRunning(t *testing.T) {
 
 // Test for #34. Adding a job after calling start results in multiple job invocations
 func TestAddWhileRunningWithDelay(t *testing.T) {
-	cron := newWithSeconds()
-	cron.Start()
-	defer cron.Stop()
-	time.Sleep(5 * time.Second)
-	var calls int64
-	cron.AddFunc("* * * * * *", func() { atomic.AddInt64(&calls, 1) })
+	synctest.Test(t, func(t *testing.T) {
+		cron := newWithSeconds()
+		cron.Start()
+		defer cron.Stop()
+		time.Sleep(5 * time.Second)
+		var calls atomic.Int64
+		cron.AddFunc("* * * * * *", func() { calls.Add(1) })
 
-	<-time.After(jobTimeout)
-	if atomic.LoadInt64(&calls) != 1 {
-		t.Errorf("called %d times, expected 1\n", calls)
-	}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if got := calls.Load(); got != 1 {
+			t.Errorf("called %d times, expected 1\n", got)
+		}
+	})
 }
 
 // Add a job, remove a job, start cron, expect nothing runs.
 func TestRemoveBeforeRunning(t *testing.T) {
-	wg := &sync.WaitGroup{}
-	wg.Add(1)
+	synctest.Test(t, func(t *testing.T) {
+		var ran atomic.Bool
 
-	cron := newWithSeconds()
-	id, _ := cron.AddFunc("* * * * * ?", func() { wg.Done() })
-	cron.Remove(id)
-	cron.Start()
-	defer cron.Stop()
+		cron := newWithSeconds()
+		id, _ := cron.AddFunc("* * * * * ?", func() { ran.Store(true) })
+		cron.Remove(id)
+		cron.Start()
+		defer cron.Stop()
 
-	select {
-	case <-time.After(jobTimeout):
-		// Success, shouldn't run
-	case <-wait(wg):
-		t.FailNow()
-	}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if ran.Load() {
+			t.Error("unexpected job invocation")
+		}
+	})
 }
 
 // Start cron, add a job, remove it, expect it doesn't run.
 func TestRemoveWhileRunning(t *testing.T) {
-	wg := &sync.WaitGroup{}
-	wg.Add(1)
+	synctest.Test(t, func(t *testing.T) {
+		var ran atomic.Bool
 
-	cron := newWithSeconds()
-	cron.Start()
-	defer cron.Stop()
-	id, _ := cron.AddFunc("* * * * * ?", func() { wg.Done() })
-	cron.Remove(id)
+		cron := newWithSeconds()
+		cron.Start()
+		defer cron.Stop()
+		id, _ := cron.AddFunc("* * * * * ?", func() { ran.Store(true) })
+		cron.Remove(id)
 
-	select {
-	case <-time.After(jobTimeout):
-	case <-wait(wg):
-		t.FailNow()
-	}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if ran.Load() {
+			t.Error("unexpected job invocation")
+		}
+	})
 }
 
 // Test timing with Entries.
 func TestSnapshotEntries(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(1)
 
@@ -289,6 +303,8 @@ func TestMultipleEntries(t *testing.T) {
 
 // Test running the same job twice.
 func TestRunningJobTwice(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(2)
 
@@ -308,6 +324,8 @@ func TestRunningJobTwice(t *testing.T) {
 }
 
 func TestRunningMultipleSchedules(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(2)
 
@@ -331,6 +349,8 @@ func TestRunningMultipleSchedules(t *testing.T) {
 
 // Test that the cron is run in the local time zone (as opposed to UTC).
 func TestLocalTimezone(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(2)
 
@@ -359,6 +379,8 @@ func TestLocalTimezone(t *testing.T) {
 
 // Test that the cron is run in the given time zone (as opposed to local).
 func TestNonLocalTimezone(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(2)
 
@@ -417,6 +439,8 @@ func TestInvalidJobSpec(t *testing.T) {
 
 // Test blocking run method behaves as Start()
 func TestBlockingRun(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(1)
 
@@ -442,6 +466,8 @@ func TestBlockingRun(t *testing.T) {
 
 // Test that double-running is a no-op
 func TestStartNoop(t *testing.T) {
+	t.Parallel()
+
 	var tickChan = make(chan struct{}, 2)
 
 	cron := newWithSeconds()
@@ -469,6 +495,8 @@ func TestStartNoop(t *testing.T) {
 
 // Simple test using Runnables.
 func TestJob(t *testing.T) {
+	t.Parallel()
+
 	wg := &sync.WaitGroup{}
 	wg.Add(1)
 
@@ -523,51 +551,26 @@ func TestJob(t *testing.T) {
 // Issue #206
 // Ensure that the next run of a job after removing an entry is accurate.
 func TestScheduleAfterRemoval(t *testing.T) {
-	var wg1 sync.WaitGroup
-	var wg2 sync.WaitGroup
-	wg1.Add(1)
-	wg2.Add(1)
+	synctest.Test(t, func(t *testing.T) {
+		cron := newWithSeconds()
+		hourJob := cron.Schedule(Every(time.Hour), FuncJob(func() {}))
+		var calls atomic.Int32
+		cron.Schedule(Every(time.Second), FuncJob(func() {
+			if calls.Add(1) == 2 {
+				// Remove the other job at 2.75s. The next tick is still due at 3s.
+				time.Sleep(750 * time.Millisecond)
+				cron.Remove(hourJob)
+			}
+		}))
 
-	// The first time this job is run, set a timer and remove the other job
-	// 750ms later. Correct behavior would be to still run the job again in
-	// 250ms, but the bug would cause it to run instead 1s later.
-
-	var calls int
-	var mu sync.Mutex
-
-	cron := newWithSeconds()
-	hourJob := cron.Schedule(Every(time.Hour), FuncJob(func() {}))
-	cron.Schedule(Every(time.Second), FuncJob(func() {
-		mu.Lock()
-		defer mu.Unlock()
-		switch calls {
-		case 0:
-			wg1.Done()
-			calls++
-		case 1:
-			time.Sleep(750 * time.Millisecond)
-			cron.Remove(hourJob)
-			calls++
-		case 2:
-			calls++
-			wg2.Done()
-		case 3:
-			panic("unexpected 3rd call")
+		cron.Start()
+		defer cron.Stop()
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		if got := calls.Load(); got != 3 {
+			t.Errorf("job ran %d times in three seconds, want 3", got)
 		}
-	}))
-
-	cron.Start()
-	defer cron.Stop()
-
-	// the first run might be any length of time 0 - 1s, since the schedule
-	// rounds to the second. wait for the first run to true up.
-	wg1.Wait()
-
-	select {
-	case <-time.After(2 * jobTimeout):
-		t.Error("expected job fires 2 times")
-	case <-wait(&wg2):
-	}
+	})
 }
 
 type slowSchedule struct{}
@@ -665,7 +668,10 @@ func TestStopWaitsOnlyForItsRun(t *testing.T) {
 }
 
 func TestStopAndWait(t *testing.T) {
-	t.Run("nothing running, returns immediately", func(t *testing.T) {
+	run := func(name string, test func(*testing.T)) {
+		t.Run(name, func(t *testing.T) { synctest.Test(t, test) })
+	}
+	run("nothing running, returns immediately", func(t *testing.T) {
 		cron := newWithSeconds()
 		cron.Start()
 		ctx := cron.Stop()
@@ -676,7 +682,7 @@ func TestStopAndWait(t *testing.T) {
 		}
 	})
 
-	t.Run("repeated calls to Stop", func(t *testing.T) {
+	run("repeated calls to Stop", func(t *testing.T) {
 		cron := newWithSeconds()
 		cron.Start()
 		_ = cron.Stop()
@@ -689,7 +695,7 @@ func TestStopAndWait(t *testing.T) {
 		}
 	})
 
-	t.Run("a couple fast jobs added, still returns immediately", func(t *testing.T) {
+	run("a couple fast jobs added, still returns immediately", func(t *testing.T) {
 		cron := newWithSeconds()
 		cron.AddFunc("* * * * * *", func() {})
 		cron.Start()
@@ -697,6 +703,7 @@ func TestStopAndWait(t *testing.T) {
 		cron.AddFunc("* * * * * *", func() {})
 		cron.AddFunc("* * * * * *", func() {})
 		time.Sleep(time.Second)
+		synctest.Wait()
 		ctx := cron.Stop()
 		select {
 		case <-ctx.Done():
@@ -705,13 +712,14 @@ func TestStopAndWait(t *testing.T) {
 		}
 	})
 
-	t.Run("a couple fast jobs and a slow job added, waits for slow job", func(t *testing.T) {
+	run("a couple fast jobs and a slow job added, waits for slow job", func(t *testing.T) {
 		cron := newWithSeconds()
 		cron.AddFunc("* * * * * *", func() {})
 		cron.Start()
 		cron.AddFunc("* * * * * *", func() { time.Sleep(2 * time.Second) })
 		cron.AddFunc("* * * * * *", func() {})
 		time.Sleep(time.Second)
+		synctest.Wait()
 
 		ctx := cron.Stop()
 
@@ -732,13 +740,14 @@ func TestStopAndWait(t *testing.T) {
 		}
 	})
 
-	t.Run("repeated calls to stop, waiting for completion and after", func(t *testing.T) {
+	run("repeated calls to stop, waiting for completion and after", func(t *testing.T) {
 		cron := newWithSeconds()
 		cron.AddFunc("* * * * * *", func() {})
 		cron.AddFunc("* * * * * *", func() { time.Sleep(2 * time.Second) })
 		cron.Start()
 		cron.AddFunc("* * * * * *", func() {})
 		time.Sleep(time.Second)
+		synctest.Wait()
 		ctx := cron.Stop()
 		ctx2 := cron.Stop()
 
