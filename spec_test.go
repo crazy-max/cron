@@ -500,6 +500,31 @@ func TestNext(t *testing.T) {
 			expected: "2012-11-05T03:00:00-0500",
 		},
 
+		// Lord Howe advances from 02:00 to 02:30.
+		{
+			time:     "2024-10-06T01:30:00+1030",
+			spec:     "TZ=Australia/Lord_Howe 0 0 3 * * ?",
+			expected: "2024-10-06T03:00:00+1100",
+		},
+		// Lord Howe repeats 01:30 when daylight saving time ends.
+		{
+			time:     "2024-04-07T01:45:00+1100",
+			spec:     "TZ=Australia/Lord_Howe 0 30 1 * * ?",
+			expected: "2024-04-07T01:30:00+1030",
+		},
+		// A month boundary after a spring transition still starts at local midnight.
+		{
+			time:     "2012-03-01T00:00:00-0500",
+			spec:     "TZ=America/New_York 0 0 0 1 Apr ?",
+			expected: "2012-04-01T00:00:00-0400",
+		},
+		// Skipping midnight in Sao Paulo changes the date as well as the hour.
+		{
+			time:     "2018-11-03T23:30:00-0300",
+			spec:     "TZ=America/Sao_Paulo 0 0 1 3 11 ?",
+			expected: "2019-11-03T01:00:00-0300",
+		},
+
 		// Unsatisfiable
 		{
 			time:     "Mon Jul 9 23:35 2012",
