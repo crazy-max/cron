@@ -255,32 +255,36 @@ func TestSnapshotEntries(t *testing.T) {
 	}
 }
 
-// Test that the entries are correctly sorted.
-// Add a bunch of long-in-the-future entries, and an immediate entry, and ensure
-// that the immediate entry runs immediately.
-// Also: Test that multiple jobs run in the same instant.
+// Only the two due entries should run on the same tick, alongside future
+// entries and jobs removed before and after startup.
 func TestMultipleEntries(t *testing.T) {
-	wg := &sync.WaitGroup{}
-	wg.Add(2)
+	synctest.Test(t, func(t *testing.T) {
+		c := newWithSeconds()
+		var first, second, unexpected atomic.Int32
+		add := func(spec string, calls *atomic.Int32) EntryID {
+			id, err := c.AddFunc(spec, func() { calls.Add(1) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		add("0 0 0 1 1 ?", &unexpected)
+		add("* * * * * ?", &first)
+		before := add("* * * * * ?", &unexpected)
+		after := add("* * * * * ?", &unexpected)
+		add("0 0 0 31 12 ?", &unexpected)
+		add("* * * * * ?", &second)
 
-	cron := newWithSeconds()
-	cron.AddFunc("0 0 0 1 1 ?", func() {})
-	cron.AddFunc("* * * * * ?", func() { wg.Done() })
-	id1, _ := cron.AddFunc("* * * * * ?", func() { t.Fatal() })
-	id2, _ := cron.AddFunc("* * * * * ?", func() { t.Fatal() })
-	cron.AddFunc("0 0 0 31 12 ?", func() {})
-	cron.AddFunc("* * * * * ?", func() { wg.Done() })
-
-	cron.Remove(id1)
-	cron.Start()
-	cron.Remove(id2)
-	defer cron.Stop()
-
-	select {
-	case <-time.After(jobTimeout):
-		t.Error("expected job run in proper order")
-	case <-wait(wg):
-	}
+		c.Remove(before)
+		c.Start()
+		defer c.Stop()
+		c.Remove(after)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if first.Load() != 1 || second.Load() != 1 || unexpected.Load() != 0 {
+			t.Errorf("job counts: first %d, second %d, unexpected %d", first.Load(), second.Load(), unexpected.Load())
+		}
+	})
 }
 
 // Test running the same job twice.
