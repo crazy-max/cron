@@ -6,6 +6,8 @@
 
 Package cron implements a cron spec parser and job runner.
 
+This project is a fork of [robfig/cron](https://github.com/robfig/cron).
+
 ## Installation
 
 ```bash
