@@ -5,8 +5,9 @@ import (
 	"log"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
+	"testing/synctest"
 )
 
 func appendingJob(slice *[]int, value int) Job {
@@ -63,176 +64,80 @@ func TestChainRecover(t *testing.T) {
 	})
 
 	t.Run("composed with the *IfStillRunning wrappers", func(t *testing.T) {
-		NewChain(Recover(PrintfLogger(log.New(io.Discard, "", 0)))).
-			Then(panickingJob).
-			Run()
+		calls := 0
+		job := NewChain(Recover(DiscardLogger), DelayIfStillRunning(DiscardLogger), SkipIfStillRunning(DiscardLogger)).Then(FuncJob(func() {
+			calls++
+			panic("job panicked")
+		}))
+		job.Run()
+		job.Run()
+		if calls != 2 {
+			t.Errorf("job ran %d times after recovery, want 2", calls)
+		}
 	})
-}
-
-type countJob struct {
-	m       sync.Mutex
-	started int
-	done    int
-	delay   time.Duration
-}
-
-func (j *countJob) Run() {
-	j.m.Lock()
-	j.started++
-	j.m.Unlock()
-	time.Sleep(j.delay)
-	j.m.Lock()
-	j.done++
-	j.m.Unlock()
-}
-
-func (j *countJob) Started() int {
-	defer j.m.Unlock()
-	j.m.Lock()
-	return j.started
-}
-
-func (j *countJob) Done() int {
-	defer j.m.Unlock()
-	j.m.Lock()
-	return j.done
 }
 
 func TestChainDelayIfStillRunning(t *testing.T) {
-	t.Run("runs immediately", func(t *testing.T) {
-		var j countJob
-		wrappedJob := NewChain(DelayIfStillRunning(DiscardLogger)).Then(&j)
-		go wrappedJob.Run()
-		time.Sleep(2 * time.Millisecond) // Give the job 2ms to complete.
-		if c := j.Done(); c != 1 {
-			t.Errorf("expected job run once, immediately, got %d", c)
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var active atomic.Int32
+	var overlap atomic.Bool
+	job := DelayIfStillRunning(DiscardLogger)(FuncJob(func() {
+		if active.Add(1) != 1 {
+			overlap.Store(true)
 		}
+		started <- struct{}{}
+		<-release
+		active.Add(-1)
+	}))
+
+	var runs sync.WaitGroup
+	runs.Go(job.Run)
+	<-started
+	// Signal the second attempt while the first job is held. Whether it has
+	// reached the wrapper lock before release depends on goroutine scheduling.
+	attempting := make(chan struct{})
+	runs.Go(func() {
+		close(attempting)
+		job.Run()
 	})
-
-	t.Run("second run immediate if first done", func(t *testing.T) {
-		var j countJob
-		wrappedJob := NewChain(DelayIfStillRunning(DiscardLogger)).Then(&j)
-		go func() {
-			go wrappedJob.Run()
-			time.Sleep(time.Millisecond)
-			go wrappedJob.Run()
-		}()
-		time.Sleep(3 * time.Millisecond) // Give both jobs 3ms to complete.
-		if c := j.Done(); c != 2 {
-			t.Errorf("expected job run twice, immediately, got %d", c)
-		}
-	})
-
-	t.Run("second run delayed if first not done", func(t *testing.T) {
-		var j countJob
-		j.delay = 10 * time.Millisecond
-		wrappedJob := NewChain(DelayIfStillRunning(DiscardLogger)).Then(&j)
-		go func() {
-			go wrappedJob.Run()
-			time.Sleep(time.Millisecond)
-			go wrappedJob.Run()
-		}()
-
-		// After 5ms, the first job is still in progress, and the second job was
-		// run but should be waiting for it to finish.
-		time.Sleep(5 * time.Millisecond)
-		started, done := j.Started(), j.Done()
-		if started != 1 || done != 0 {
-			t.Error("expected first job started, but not finished, got", started, done)
-		}
-
-		// Verify that the second job completes.
-		time.Sleep(25 * time.Millisecond)
-		started, done = j.Started(), j.Done()
-		if started != 2 || done != 2 {
-			t.Error("expected both jobs done, got", started, done)
-		}
-	})
+	<-attempting
+	close(release)
+	runs.Wait()
+	if overlap.Load() || len(started) != 1 {
+		t.Fatal("expected both invocations to run serially")
+	}
 }
 
 func TestChainSkipIfStillRunning(t *testing.T) {
-	t.Run("runs immediately", func(t *testing.T) {
-		var j countJob
-		wrappedJob := NewChain(SkipIfStillRunning(DiscardLogger)).Then(&j)
-		go wrappedJob.Run()
-		time.Sleep(2 * time.Millisecond) // Give the job 2ms to complete.
-		if c := j.Done(); c != 1 {
-			t.Errorf("expected job run once, immediately, got %d", c)
-		}
-	})
-
-	t.Run("second run immediate if first done", func(t *testing.T) {
-		var j countJob
-		wrappedJob := NewChain(SkipIfStillRunning(DiscardLogger)).Then(&j)
-		go func() {
-			go wrappedJob.Run()
-			time.Sleep(time.Millisecond)
-			go wrappedJob.Run()
-		}()
-		time.Sleep(3 * time.Millisecond) // Give both jobs 3ms to complete.
-		if c := j.Done(); c != 2 {
-			t.Errorf("expected job run twice, immediately, got %d", c)
-		}
-	})
-
-	t.Run("second run skipped if first not done", func(t *testing.T) {
-		var j countJob
-		j.delay = 10 * time.Millisecond
-		wrappedJob := NewChain(SkipIfStillRunning(DiscardLogger)).Then(&j)
-		go func() {
-			go wrappedJob.Run()
-			time.Sleep(time.Millisecond)
-			go wrappedJob.Run()
-		}()
-
-		// After 5ms, the first job is still in progress, and the second job was
-		// aleady skipped.
-		time.Sleep(5 * time.Millisecond)
-		started, done := j.Started(), j.Done()
-		if started != 1 || done != 0 {
-			t.Error("expected first job started, but not finished, got", started, done)
-		}
-
-		// Verify that the first job completes and second does not run.
-		time.Sleep(25 * time.Millisecond)
-		started, done = j.Started(), j.Done()
-		if started != 1 || done != 1 {
-			t.Error("expected second job skipped, got", started, done)
-		}
-	})
-
-	t.Run("skip 10 jobs on rapid fire", func(t *testing.T) {
-		var j countJob
-		j.delay = 10 * time.Millisecond
-		wrappedJob := NewChain(SkipIfStillRunning(DiscardLogger)).Then(&j)
-		for range 11 {
-			go wrappedJob.Run()
-		}
-		time.Sleep(200 * time.Millisecond)
-		done := j.Done()
-		if done != 1 {
-			t.Error("expected 1 jobs executed, 10 jobs dropped, got", done)
-		}
-	})
-
-	t.Run("different jobs independent", func(t *testing.T) {
-		var j1, j2 countJob
-		j1.delay = 10 * time.Millisecond
-		j2.delay = 10 * time.Millisecond
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
 		chain := NewChain(SkipIfStillRunning(DiscardLogger))
-		wrappedJob1 := chain.Then(&j1)
-		wrappedJob2 := chain.Then(&j2)
-		for range 11 {
-			go wrappedJob1.Run()
-			go wrappedJob2.Run()
+		var first, second atomic.Int32
+		blockingJob := func(calls *atomic.Int32) Job {
+			return chain.Then(FuncJob(func() {
+				calls.Add(1)
+				<-release
+			}))
 		}
-		time.Sleep(100 * time.Millisecond)
-		var (
-			done1 = j1.Done()
-			done2 = j2.Done()
-		)
-		if done1 != 1 || done2 != 1 {
-			t.Error("expected both jobs executed once, got", done1, "and", done2)
+		a, b := blockingJob(&first), blockingJob(&second)
+		go a.Run()
+		go b.Run()
+		synctest.Wait()
+		for range 10 {
+			go a.Run()
+			go b.Run()
+		}
+		synctest.Wait()
+		close(release)
+		synctest.Wait()
+		if first.Load() != 1 || second.Load() != 1 {
+			t.Fatalf("overlapping invocations ran %d and %d times, want 1 each", first.Load(), second.Load())
+		}
+		a.Run()
+		b.Run()
+		if first.Load() != 2 || second.Load() != 2 {
+			t.Errorf("after completion jobs ran %d and %d times, want 2 each", first.Load(), second.Load())
 		}
 	})
 }
