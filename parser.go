@@ -237,8 +237,10 @@ func ParseStandard(standardSpec string) (Schedule, error) {
 // list of "ranges".
 func getField(field string, r bounds) (uint64, error) {
 	var bits uint64
-	ranges := strings.FieldsFunc(field, func(r rune) bool { return r == ',' })
-	for _, expr := range ranges {
+	for expr := range strings.SplitSeq(field, ",") {
+		if expr == "" {
+			return 0, fmt.Errorf("empty list item in field %q", field)
+		}
 		bit, err := getRange(expr, r)
 		if err != nil {
 			return bits, err
@@ -264,6 +266,9 @@ func getRange(expr string, r bounds) (uint64, error) {
 
 	var extra uint64
 	if lowAndHigh[0] == "*" || lowAndHigh[0] == "?" {
+		if !singleDigit {
+			return 0, fmt.Errorf("wildcard cannot be a range endpoint: %s", expr)
+		}
 		start = r.min
 		end = r.max
 		extra = starBit

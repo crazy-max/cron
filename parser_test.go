@@ -296,6 +296,30 @@ func TestBits(t *testing.T) {
 func TestParseScheduleErrors(t *testing.T) {
 	var tests = []struct{ expr, err string }{
 		{
+			expr: "0 0 0 , * *",
+			err:  "empty list item",
+		},
+		{
+			expr: "0 0 0 ,5 * *",
+			err:  "empty list item",
+		},
+		{
+			expr: "0 0 0 5, * *",
+			err:  "empty list item",
+		},
+		{
+			expr: "0 0 0 5,,7 * *",
+			err:  "empty list item",
+		},
+		{
+			expr: "0 0 0 *-3 * *",
+			err:  "wildcard cannot be a range endpoint",
+		},
+		{
+			expr: "0 0 0 ?-3/2 * *",
+			err:  "wildcard cannot be a range endpoint",
+		},
+		{
 			expr: "* 5 j * * *",
 			err:  "failed to parse int from",
 		},
