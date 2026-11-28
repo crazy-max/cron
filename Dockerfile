@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # renovate: datasource=docker depName=golang versioning=docker
-ARG GO_VERSION=1.21
+ARG GO_VERSION=1.27
 
 FROM golang:${GO_VERSION}-alpine AS base
 RUN apk add --no-cache gcc git linux-headers musl-dev
