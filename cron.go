@@ -24,7 +24,7 @@ type Cron struct {
 	location  *time.Location
 	parser    ScheduleParser
 	nextID    EntryID
-	jobWaiter sync.WaitGroup
+	jobWaiter *sync.WaitGroup
 }
 
 // ScheduleParser is an interface for schedule spec parsers that return a Schedule
@@ -250,6 +250,7 @@ func (c *Cron) Start() {
 		return
 	}
 	c.running = true
+	c.jobWaiter = new(sync.WaitGroup)
 	go c.run()
 }
 
@@ -261,6 +262,7 @@ func (c *Cron) Run() {
 		return
 	}
 	c.running = true
+	c.jobWaiter = new(sync.WaitGroup)
 	c.runningMu.Unlock()
 	c.run()
 }
@@ -346,7 +348,8 @@ func (c *Cron) now() time.Time {
 }
 
 // Stop stops the cron scheduler if it is running; otherwise it does nothing.
-// A context is returned so the caller can wait for running jobs to complete.
+// The returned context is canceled when jobs from the most recent run complete.
+// Restarting the scheduler does not extend that wait.
 func (c *Cron) Stop() context.Context {
 	c.runningMu.Lock()
 	defer c.runningMu.Unlock()
@@ -355,8 +358,13 @@ func (c *Cron) Stop() context.Context {
 		c.running = false
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	waiter := c.jobWaiter
+	if waiter == nil {
+		cancel()
+		return ctx
+	}
 	go func() {
-		c.jobWaiter.Wait()
+		waiter.Wait()
 		cancel()
 	}()
 	return ctx
