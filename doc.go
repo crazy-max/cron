@@ -62,8 +62,13 @@
 // [WithLocation], or prefix one expression with a zone name. For example,
 // "CRON_TZ=Asia/Tokyo 0 6 * * *" runs at 06:00 Tokyo time regardless of the
 // scheduler's location. The legacy "TZ=" prefix is also accepted.
-// A local time skipped by a clock change has no activation. A local time
-// repeated when clocks move back can match twice.
+// When a zone's UTC offset changes, a skipped local time has no activation
+// and a repeated local time can match twice.
+//
+// If the system clock is set back, a job can wait until the clock reaches
+// its previously scheduled time. For example, if a per-minute job is due at
+// 17:01 and the clock is set back to 15:01, the job can wait two hours
+// for 17:01 to arrive.
 //
 // # Overlapping runs, panics, and logging
 //
