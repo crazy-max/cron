@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         go_version:
-          - "1.21" # renovate: go-matrix=0
-          - "1.20" # renovate: go-matrix=1
-          - "1.19" # renovate: go-matrix=2
+          - "1.27" # renovate: go-matrix=0
+          - "1.26" # renovate: go-matrix=1
+          - "1.25" # renovate: go-matrix=2
     steps:
       -
         name: Checkout
