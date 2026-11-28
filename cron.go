@@ -184,6 +184,12 @@ func (c *Cron) Schedule(schedule Schedule, cmd Job) EntryID {
 // with a random delay for each invocation. Zero disables jitter. Otherwise,
 // the delay is sampled from [0, bound), where bound is the absolute value of
 // jitter, capped at the largest representable time.Duration.
+//
+// The scheduler calculates the next activation from the wake time for the
+// delayed run. For example, if jitter delays a 12:01 run until 12:02:15,
+// a once-per-minute schedule next targets 12:03 and applies fresh jitter.
+// The 12:02 run is skipped. For @every schedules, delays can accumulate.
+//
 // The job is wrapped with the configured Chain.
 func (c *Cron) ScheduleWithJitter(schedule Schedule, cmd Job, jitter time.Duration) EntryID {
 	c.runningMu.Lock()

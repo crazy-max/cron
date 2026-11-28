@@ -26,6 +26,36 @@ func TestScheduleWithMinimumJitter(t *testing.T) {
 	}
 }
 
+type scheduleFunc func(time.Time) time.Time
+
+func (f scheduleFunc) Next(t time.Time) time.Time { return f(t) }
+
+func TestJitterSchedulesFromWakeTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var from time.Time
+		schedule := scheduleFunc(func(now time.Time) time.Time {
+			from = now
+			return now.Truncate(time.Minute).Add(time.Minute)
+		})
+		c := New()
+		const jitter = 2 * time.Minute
+		id := c.ScheduleWithJitter(schedule, FuncJob(func() {}), jitter)
+		c.Start()
+		defer c.Stop()
+
+		firstRun := c.Entry(id).Next
+		time.Sleep(time.Until(firstRun))
+		synctest.Wait()
+		if !from.Equal(firstRun) {
+			t.Errorf("next activation calculated from %v, want %v", from, firstRun)
+		}
+		base := firstRun.Truncate(time.Minute).Add(time.Minute)
+		if next := c.Entry(id).Next; next.Before(base) || !next.Before(base.Add(jitter)) {
+			t.Errorf("next run %v, want in [%v, %v)", next, base, base.Add(jitter))
+		}
+	})
+}
+
 type syncWriter struct {
 	wr bytes.Buffer
 	m  sync.Mutex
