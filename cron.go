@@ -382,12 +382,10 @@ func (c *Cron) removeEntry(id EntryID) {
 }
 
 // calculateJitteredTime returns now plus a delay sampled from [0, jitterMaximum)
-// when jitterMaximum is positive. Otherwise it returns now.
+// when jitterMaximum is positive. A zero time means no next run and is preserved.
 func calculateJitteredTime(now time.Time, jitterMaximum time.Duration) time.Time {
-	result := now
-	if jitterMaximum > 0 {
-		val := jitterMaximum.Nanoseconds()
-		result = result.Add(time.Duration(rand.Int64N(val))) //nolint:gosec // Scheduling jitter does not require cryptographic randomness.
+	if now.IsZero() || jitterMaximum <= 0 {
+		return now
 	}
-	return result
+	return now.Add(time.Duration(rand.Int64N(jitterMaximum.Nanoseconds()))) //nolint:gosec // Scheduling jitter does not require cryptographic randomness.
 }

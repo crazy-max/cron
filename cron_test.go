@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -542,18 +543,32 @@ func (*ZeroSchedule) Next(time.Time) time.Time {
 	return time.Time{}
 }
 
-// Tests that job without time does not run
 func TestJobWithZeroTimeDoesNotRun(t *testing.T) {
-	cron := newWithSeconds()
-	var calls int64
-	cron.AddFunc("* * * * * *", func() { atomic.AddInt64(&calls, 1) })
-	cron.Schedule(new(ZeroSchedule), FuncJob(func() { t.Error("expected zero task will not run") }))
-	cron.Start()
-	defer cron.Stop()
-	<-time.After(jobTimeout)
-	if atomic.LoadInt64(&calls) != 1 {
-		t.Errorf("called %d times, expected 1\n", calls)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		cron := newWithSeconds()
+		var calls atomic.Int64
+		cron.AddFunc("* * * * * *", func() { calls.Add(1) })
+		var ran atomic.Bool
+		job := FuncJob(func() { ran.Store(true) })
+		cron.Schedule(new(ZeroSchedule), job)
+		id, err := cron.AddJobWithJitter("0 0 0 31 2 *", job, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cron.Start()
+		defer cron.Stop()
+		if next := cron.Entry(id).Next; !next.IsZero() {
+			t.Fatalf("February 31 with jitter has next run %v, want zero", next)
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if ran.Load() {
+			t.Error("job with no next run was invoked")
+		}
+		if got := calls.Load(); got != 1 {
+			t.Errorf("regular job ran %d times, want 1", got)
+		}
+	})
 }
 
 func TestStopAndWait(t *testing.T) {
