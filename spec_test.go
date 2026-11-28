@@ -577,6 +577,59 @@ func TestNext(t *testing.T) {
 	}
 }
 
+func TestNextOffsetTransitions(t *testing.T) {
+	tests := []struct {
+		name  string
+		spec  string
+		start string
+		want  []string
+	}{
+		{
+			name:  "Chatham fall back stays in the selected hour",
+			spec:  "CRON_TZ=Pacific/Chatham 45 3 * * *",
+			start: "2016-04-02T03:45:00+1345",
+			want:  []string{"2016-04-03T03:45:00+1245", "2016-04-04T03:45:00+1245", "2016-04-05T03:45:00+1245"},
+		},
+		{
+			name:  "Chatham repeated hour",
+			spec:  "CRON_TZ=Pacific/Chatham 50 2 * * *",
+			start: "2016-04-03T02:50:00+1345",
+			want:  []string{"2016-04-03T02:50:00+1245", "2016-04-04T02:50:00+1245"},
+		},
+		{
+			name:  "Chatham existing time after gap",
+			spec:  "CRON_TZ=Pacific/Chatham 45 3 * * *",
+			start: "2016-09-24T03:45:00+1245",
+			want:  []string{"2016-09-25T03:45:00+1345", "2016-09-26T03:45:00+1345"},
+		},
+		{
+			name:  "Pyongyang forward half hour",
+			spec:  "CRON_TZ=Asia/Pyongyang 0 12 * * *",
+			start: "2018-05-04T12:00:00+0830",
+			want:  []string{"2018-05-05T12:00:00+0900", "2018-05-06T12:00:00+0900"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			sched, err := ParseStandard(tc.spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prev := getTime(tc.start)
+			for _, value := range tc.want {
+				next := sched.Next(prev)
+				if !next.After(prev) {
+					t.Fatalf("Next(%v) = %v, must advance", prev, next)
+				}
+				if want := getTime(value); !next.Equal(want) {
+					t.Fatalf("Next(%v) = %v, want %v", prev, next, want)
+				}
+				prev = next
+			}
+		})
+	}
+}
+
 func TestErrors(t *testing.T) {
 	invalidSpecs := []string{
 		"xyz",
