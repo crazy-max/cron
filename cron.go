@@ -40,7 +40,8 @@ type Job interface {
 
 // Schedule describes a job's duty cycle.
 type Schedule interface {
-	// Next returns the next activation time, later than the given time.
+	// Next returns the next activation time, later than the given time, or the
+	// zero time if there is no next activation.
 	// Next is invoked initially, and then each time the job is run.
 	Next(time.Time) time.Time
 }
@@ -99,23 +100,9 @@ func (s byTime) Less(i, j int) bool {
 	return s[i].Next.Before(s[j].Next)
 }
 
-// New returns a new Cron job runner, modified by the given options.
-//
-// Available Settings
-//
-//	Time Zone
-//	  Description: The time zone in which schedules are interpreted
-//	  Default:     time.Local
-//
-//	Parser
-//	  Description: Parser converts cron spec strings into cron.Schedules.
-//	  Default:     Accepts this spec: https://en.wikipedia.org/wiki/Cron
-//
-//	Chain
-//	  Description: Wrap submitted jobs to customize behavior.
-//	  Default:     An empty chain. To recover job panics, use WithChain(Recover(DefaultLogger)).
-//
-// See "cron.With*" to modify the default behavior.
+// New returns a stopped scheduler. By default it uses [time.Local], the
+// five-field syntax of [ParseStandard], [DefaultLogger], and an empty job
+// wrapper chain. Use [WithChain] with [Recover] to enable panic recovery.
 func New(opts ...Option) *Cron {
 	c := &Cron{
 		entries:   nil,
