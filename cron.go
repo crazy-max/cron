@@ -113,7 +113,7 @@ func (s byTime) Less(i, j int) bool {
 //
 //	Chain
 //	  Description: Wrap submitted jobs to customize behavior.
-//	  Default:     A chain that recovers panics and logs them to stderr.
+//	  Default:     An empty chain. To recover job panics, use WithChain(Recover(DefaultLogger)).
 //
 // See "cron.With*" to modify the default behavior.
 func New(opts ...Option) *Cron {
@@ -228,7 +228,8 @@ func (c *Cron) Location() *time.Location {
 	return c.location
 }
 
-// Entry returns a snapshot of the given entry, or nil if it couldn't be found.
+// Entry returns a snapshot of the entry with the given ID, or a zero Entry if
+// the ID was not found. Use [Entry.Valid] to check the result.
 func (c *Cron) Entry(id EntryID) Entry {
 	for _, entry := range c.Entries() {
 		if id == entry.ID {
